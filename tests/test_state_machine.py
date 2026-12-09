@@ -6,19 +6,17 @@ from sqlalchemy import select
 from app.models import ChannelAuditLog
 
 
-def test_suspend_resume_roundtrip(client, make_channel, manager_headers, session) -> None:
+def test_suspend_resume_roundtrip(make_channel, manager, session) -> None:
     channel_id = make_channel(status="active")
-    suspended = client.post(
+    suspended = manager.post(
         f"/api/admin/ref/channels/{channel_id}/suspend",
-        json={"reason": "会员投诉待核实"},
-        headers=manager_headers,
+        {"reason": "会员投诉待核实"},
     )
     assert suspended.status_code == 200
     assert suspended.json()["status"] == "suspended"
-    resumed = client.post(
+    resumed = manager.post(
         f"/api/admin/ref/channels/{channel_id}/resume",
-        json={"reason": "核实完毕，恢复合作"},
-        headers=manager_headers,
+        {"reason": "核实完毕，恢复合作"},
     )
     assert resumed.status_code == 200
     assert resumed.json()["status"] == "active"
@@ -26,31 +24,26 @@ def test_suspend_resume_roundtrip(client, make_channel, manager_headers, session
     assert actions == ["apply", "approve", "suspend", "resume"]
 
 
-def test_pending_channel_cannot_be_suspended(client, make_channel, manager_headers) -> None:
+def test_pending_channel_cannot_be_suspended(make_channel, manager) -> None:
     channel_id = make_channel()
-    response = client.post(
+    response = manager.post(
         f"/api/admin/ref/channels/{channel_id}/suspend",
-        json={"reason": "材料未通过"},
-        headers=manager_headers,
+        {"reason": "材料未通过"},
     )
     assert response.status_code == 409
     assert response.json()["code"] == "invalid_transition"
 
 
-def test_terminate_requires_reason_and_stores_settle_flag(
-    client, make_channel, manager_headers
-) -> None:
+def test_terminate_requires_reason_and_stores_settle_flag(make_channel, manager) -> None:
     channel_id = make_channel(status="active")
-    missing = client.post(
+    missing = manager.post(
         f"/api/admin/ref/channels/{channel_id}/terminate",
-        json={"settle_after_termination": True},
-        headers=manager_headers,
+        {"settle_after_termination": True},
     )
     assert missing.status_code == 422
-    done = client.post(
+    done = manager.post(
         f"/api/admin/ref/channels/{channel_id}/terminate",
-        json={"reason": "渠道方主动退出合作", "settle_after_termination": True},
-        headers=manager_headers,
+        {"reason": "渠道方主动退出合作", "settle_after_termination": True},
     )
     assert done.status_code == 200
     body = done.json()
@@ -58,21 +51,18 @@ def test_terminate_requires_reason_and_stores_settle_flag(
     assert body["settle_after_termination"] is True
 
 
-def test_terminated_is_final(client, make_channel, manager_headers) -> None:
+def test_terminated_is_final(make_channel, manager) -> None:
     channel_id = make_channel(status="terminated")
     for action in ("resume", "suspend"):
-        response = client.post(
+        response = manager.post(
             f"/api/admin/ref/channels/{channel_id}/{action}",
-            json={"reason": "尝试恢复合作"},
-            headers=manager_headers,
+            {"reason": "尝试恢复合作"},
         )
         assert response.status_code == 409
 
 
 @pytest.mark.parametrize("path", ["/suspend", "/resume", "/terminate"])
-def test_reason_is_mandatory(client, make_channel, manager_headers, path) -> None:
+def test_reason_is_mandatory(make_channel, manager, path) -> None:
     channel_id = make_channel(status="active")
-    response = client.post(
-        f"/api/admin/ref/channels/{channel_id}{path}", json={}, headers=manager_headers
-    )
+    response = manager.post(f"/api/admin/ref/channels/{channel_id}{path}", {})
     assert response.status_code == 422

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
 import os
 import random
+import time
 import uuid
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,10 +15,19 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import Base, get_db
 from app.main import create_app
+from app.models import ActorAccount
+from app.security import sign
 from tests.uscc_factory import make_valid
 
 ORG_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 SITE_ID = uuid.UUID("22222222-2222-2222-2222-222222222222")
+
+# actor_id -> (role, secret). Roles live in ref_actor, never in the request.
+ACTOR_SEEDS = {
+    "staff-1001": ("channel_manager", "manager-secret-1001"),
+    "staff-2002": ("staff", "staff-secret-2002"),
+    "staff-3003": ("org_admin", "org-secret-3003"),
+}
 
 
 @pytest.fixture(scope="session")
@@ -64,23 +76,98 @@ def client(session):
         yield test_client
 
 
-def actor_headers(role: str = "channel_manager", user_id: str = "staff-1001") -> dict[str, str]:
-    return {
-        "X-Actor-Id": user_id,
-        "X-Actor-Role": role,
-        "X-Actor-Org": str(ORG_ID),
-        "X-Actor-Site": str(SITE_ID),
-    }
+@pytest.fixture()
+def actors(session):
+    rows: dict[str, ActorAccount] = {}
+    for actor_id, (role, secret) in ACTOR_SEEDS.items():
+        row = ActorAccount(
+            actor_id=actor_id,
+            role=role,
+            signing_key=secret,
+            org_id=ORG_ID,
+            site_id=SITE_ID,
+            created_by="fixture:seed",
+        )
+        session.add(row)
+        rows[actor_id] = row
+    session.commit()
+    return rows
+
+
+class SignedApi:
+    """Test client that signs every request the way the gateway would."""
+
+    def __init__(self, client: TestClient, actor_id: str, role: str, secret: str) -> None:
+        self._client = client
+        self.actor_id = actor_id
+        self.role = role
+        self.secret = secret
+
+    @staticmethod
+    def _body(payload: Any) -> bytes:
+        return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    def headers(
+        self,
+        method: str,
+        path: str,
+        body: bytes = b"",
+        *,
+        timestamp: int | None = None,
+        declared_role: str | None = None,
+        signature: str | None = None,
+        actor_id: str | None = None,
+        secret: str | None = None,
+    ) -> dict[str, str]:
+        ts = int(time.time()) if timestamp is None else timestamp
+        key = self.secret if secret is None else secret
+        digest = sign(key, method, path, body, ts)
+        headers = {
+            "X-Actor-Id": self.actor_id if actor_id is None else actor_id,
+            "X-Actor-Timestamp": str(ts),
+            "X-Actor-Signature": digest if signature is None else signature,
+        }
+        if declared_role is not None:
+            headers["X-Actor-Role"] = declared_role
+        if body:
+            headers["Content-Type"] = "application/json"
+        return headers
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        payload: Any | None = None,
+        params: dict[str, Any] | None = None,
+        **signing: Any,
+    ) -> Any:
+        body = self._body(payload) if payload is not None else b""
+        headers = self.headers(method, path, body, **signing)
+        return self._client.request(method, path, content=body or None, headers=headers, params=params)
+
+    def get(self, path: str, params: dict[str, Any] | None = None, **signing: Any) -> Any:
+        return self.request("GET", path, params=params, **signing)
+
+    def post(self, path: str, payload: Any | None = None, **signing: Any) -> Any:
+        return self.request("POST", path, payload=payload, **signing)
+
+    def put(self, path: str, payload: Any | None = None, **signing: Any) -> Any:
+        return self.request("PUT", path, payload=payload, **signing)
 
 
 @pytest.fixture()
-def manager_headers() -> dict[str, str]:
-    return actor_headers("channel_manager")
+def manager(client, actors) -> SignedApi:
+    return SignedApi(client, "staff-1001", *ACTOR_SEEDS["staff-1001"])
 
 
 @pytest.fixture()
-def staff_headers() -> dict[str, str]:
-    return actor_headers("staff", "staff-2002")
+def staff(client, actors) -> SignedApi:
+    return SignedApi(client, "staff-2002", *ACTOR_SEEDS["staff-2002"])
+
+
+@pytest.fixture()
+def org_admin(client, actors) -> SignedApi:
+    return SignedApi(client, "staff-3003", *ACTOR_SEEDS["staff-3003"])
 
 
 @pytest.fixture()
@@ -104,51 +191,46 @@ def application_payload():
 
 
 @pytest.fixture()
-def make_channel(client, manager_headers, application_payload):
+def make_channel(manager, application_payload):
     def _make(
         status: str = "pending_review",
         valid_to=None,
         owner_staff_id: str | None = "staff-1001",
         **overrides: object,
     ) -> str:
-        r = client.post(
+        r = manager.post(
             "/api/ref/channels/apply",
-            json=application_payload(owner_staff_id=owner_staff_id, **overrides),
-            headers=manager_headers,
+            application_payload(owner_staff_id=owner_staff_id, **overrides),
         )
         assert r.status_code == 201, r.text
         channel_id = r.json()["id"]
         if status != "pending_review":
-            rv = client.post(
+            rv = manager.post(
                 f"/api/admin/ref/channels/{channel_id}/review",
-                json={"decision": "approve", "reason": "资质材料齐全，同意接入"},
-                headers=manager_headers,
+                {"decision": "approve", "reason": "资质材料齐全，同意接入"},
             )
             assert rv.status_code == 200, rv.text
         if status == "suspended":
-            rs = client.post(
+            rs = manager.post(
                 f"/api/admin/ref/channels/{channel_id}/suspend",
-                json={"reason": "合作协议到期，暂停报备"},
-                headers=manager_headers,
+                {"reason": "合作协议到期，暂停报备"},
             )
             assert rs.status_code == 200, rs.text
         if status == "terminated":
-            rt = client.post(
+            rt = manager.post(
                 f"/api/admin/ref/channels/{channel_id}/terminate",
-                json={"reason": "合作终止，渠道方退出", "settle_after_termination": True},
-                headers=manager_headers,
+                {"reason": "合作终止，渠道方退出", "settle_after_termination": True},
             )
             assert rt.status_code == 200, rt.text
         if valid_to is not None:
-            ra = client.put(
+            ra = manager.put(
                 f"/api/admin/ref/channels/{channel_id}/agreement",
-                json={
+                {
                     "file_key": "agreements/demo-2026.pdf",
                     "valid_from": "2026-01-01",
                     "valid_to": valid_to.isoformat(),
                     "signed_on": "2026-01-01",
                 },
-                headers=manager_headers,
             )
             assert ra.status_code == 200, ra.text
         return channel_id

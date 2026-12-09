@@ -15,76 +15,67 @@ from app.models import ChannelQualificationReview
         ("/terminate", {"reason": "合作终止", "settle_after_termination": False}),
     ],
 )
+@pytest.mark.parametrize("role_fixture", ["staff", "org_admin"])
 def test_non_manager_cannot_change_status(
-    client, make_channel, staff_headers, path, payload
+    request, client, make_channel, role_fixture, path, payload
 ) -> None:
+    actor = request.getfixturevalue(role_fixture)
     channel_id = make_channel()
-    response = client.post(
-        f"/api/admin/ref/channels/{channel_id}{path}", json=payload, headers=staff_headers
-    )
+    response = actor.post(f"/api/admin/ref/channels/{channel_id}{path}", payload)
     assert response.status_code == 403, response.text
     assert response.json()["detail"] == "role channel_manager is required"
 
 
-def test_non_manager_cannot_put_agreement(client, make_channel, staff_headers) -> None:
+def test_non_manager_cannot_put_agreement(client, make_channel, staff) -> None:
     channel_id = make_channel(status="active")
-    response = client.put(
+    response = staff.put(
         f"/api/admin/ref/channels/{channel_id}/agreement",
-        json={
+        {
             "file_key": "agreements/demo-2026.pdf",
             "valid_from": "2026-01-01",
             "valid_to": "2026-12-31",
         },
-        headers=staff_headers,
     )
     assert response.status_code == 403
 
 
 def test_manager_approve_moves_to_active_and_records_qualification(
-    client, make_channel, manager_headers, session
+    make_channel, manager, session
 ) -> None:
     channel_id = make_channel()
-    response = client.post(
+    response = manager.post(
         f"/api/admin/ref/channels/{channel_id}/review",
-        json={"decision": "approve", "reason": "营业执照与信用代码核验通过"},
-        headers=manager_headers,
+        {"decision": "approve", "reason": "营业执照与信用代码核验通过"},
     )
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "active"
-    rounds = session.scalar(
-        select(func.count()).select_from(ChannelQualificationReview)
-    )
+    rounds = session.scalar(select(func.count()).select_from(ChannelQualificationReview))
     assert rounds == 1
     record = session.scalars(select(ChannelQualificationReview)).one()
     assert record.decision == "approve"
     assert record.reviewer_id == "staff-1001"
 
 
-def test_reject_moves_to_rejected_and_blocks_second_review(
-    client, make_channel, manager_headers
-) -> None:
+def test_reject_moves_to_rejected_and_blocks_second_review(make_channel, manager) -> None:
     channel_id = make_channel()
-    first = client.post(
+    first = manager.post(
         f"/api/admin/ref/channels/{channel_id}/review",
-        json={"decision": "reject", "reason": "营业执照扫描件不清晰"},
-        headers=manager_headers,
+        {"decision": "reject", "reason": "营业执照扫描件不清晰"},
     )
     assert first.status_code == 200
     assert first.json()["status"] == "rejected"
-    second = client.post(
+    second = manager.post(
         f"/api/admin/ref/channels/{channel_id}/review",
-        json={"decision": "approve", "reason": "补充材料后复核"},
-        headers=manager_headers,
+        {"decision": "approve", "reason": "补充材料后复核"},
     )
     assert second.status_code == 409
     assert second.json()["code"] == "invalid_transition"
 
 
-def test_review_requires_reason(client, make_channel, manager_headers) -> None:
+def test_review_requires_reason(make_channel, manager) -> None:
     channel_id = make_channel()
-    response = client.post(
+    response = manager.post(
         f"/api/admin/ref/channels/{channel_id}/review",
-        json={"decision": "approve", "reason": "ok"},
-        headers=manager_headers,
+        {"decision": "approve", "reason": "ok"},
     )
     assert response.status_code == 422

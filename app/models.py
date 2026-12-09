@@ -133,3 +133,15 @@ class ChannelReminder(TimestampMixin, Base):
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     due_date: Mapped[date] = mapped_column(Date, nullable=False)
     sent_on: Mapped[date] = mapped_column(Date, nullable=False)
+
+
+class ActorAccount(TimestampMixin, Base):
+    """Server-side identity: role and signing secret live here, never in headers."""
+
+    __tablename__ = "ref_actor"
+    __table_args__ = (UniqueConstraint("actor_id", name="uq_ref_actor_actor_id"),)
+
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    signing_key: Mapped[str] = mapped_column("secret", String(128), nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")

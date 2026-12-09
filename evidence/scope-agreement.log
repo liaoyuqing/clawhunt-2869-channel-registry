@@ -13,4 +13,4 @@ tests/test_agreement.py::test_agreement_range_is_validated PASSED        [ 50%]
 tests/test_agreement.py::test_terminated_channel_cannot_sign_agreement PASSED [ 75%]
 tests/test_agreement.py::test_admin_list_filters PASSED                  [100%]
 
-============================== 4 passed in 0.36s ==============================
+============================== 4 passed in 0.82s ==============================

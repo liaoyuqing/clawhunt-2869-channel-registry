@@ -1,41 +1,41 @@
 {
-  "seed": 20261209,
-  "rows": [
-    {
-      "kind": "positive",
-      "uscc": "9QQNBDXHP8LLKQAMRU",
-      "expected_check": "U",
-      "outcome": "ACCEPTED"
-    },
-    {
-      "kind": "positive",
-      "uscc": "0Q7UP6P67W758W5PT9",
-      "expected_check": "9",
-      "outcome": "ACCEPTED"
-    },
-    {
-      "kind": "positive",
-      "uscc": "DNL18MJCDT8D8X7DRT",
-      "expected_check": "T",
-      "outcome": "ACCEPTED"
-    },
-    {
-      "kind": "negative",
-      "uscc": "L4EQYJJJ3W3W6C911F",
-      "expected_check": "E",
-      "outcome": "REJECTED (USCC check digit mismatch: expected E)"
-    },
-    {
-      "kind": "negative",
-      "uscc": "J5R0G3JN6HAG6BJY2Q",
-      "expected_check": "P",
-      "outcome": "REJECTED (USCC check digit mismatch: expected P)"
-    },
-    {
-      "kind": "negative",
-      "uscc": "9QHCNXUXW4WN5XJF8F",
-      "expected_check": "E",
-      "outcome": "REJECTED (USCC check digit mismatch: expected E)"
-    }
-  ]
+  "cases": {
+    "seed": 20260909,
+    "examined": 81,
+    "positive": [
+      "9N251CPL40HN0MRJUF",
+      "A9EHH71AQ1AJM4FLXN",
+      "GBL4W1PJ85UQ3X00NK"
+    ],
+    "negative": [
+      "225QH3F09MN07MUPJF",
+      "QCEW659BPQD60FWTEJ",
+      "7BG7FWWUHF6PL715X1"
+    ],
+    "negative_detail": [
+      {
+        "uscc": "225QH3F09MN07MUPJF",
+        "expected": "7",
+        "provided": "F",
+        "position": "18"
+      },
+      {
+        "uscc": "QCEW659BPQD60FWTEJ",
+        "expected": "A",
+        "provided": "J",
+        "position": "18"
+      },
+      {
+        "uscc": "7BG7FWWUHF6PL715X1",
+        "expected": "K",
+        "provided": "1",
+        "position": "18"
+      }
+    ]
+  },
+  "distribution": {
+    "count": 200,
+    "valid": 5,
+    "invalid": 195
+  }
 }

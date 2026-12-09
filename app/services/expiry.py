@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -18,6 +18,37 @@ class ExpiryScanResult:
     scanned: int = 0
     reminders_created: int = 0
     suspended: int = 0
+    skipped: int = 0
+
+
+def _expire_channel(session: Session, channel: Channel, agreement: ChannelAgreement, today: date) -> bool:
+    """Conditional update: only the writer that still sees status=active wins."""
+    changed = session.execute(
+        update(Channel)
+        .where(
+            Channel.id == channel.id,
+            Channel.status == "active",
+            Channel.deleted_at.is_(None),
+        )
+        .values(status="suspended")
+        .execution_options(synchronize_session=False)
+    )
+    if changed.rowcount != 1:
+        return False
+    session.expire(channel)
+    audit.record(
+        session,
+        channel_id=channel.id,
+        action="agreement_expired_suspend",
+        from_status="active",
+        to_status="suspended",
+        reason=f"agreement expired on {agreement.valid_to}",
+        actor_id="system:expiry-scan",
+        actor_role="system",
+        org_id=channel.org_id,
+        site_id=channel.site_id,
+    )
+    return True
 
 
 def scan_agreement_expiry(
@@ -27,8 +58,10 @@ def scan_agreement_expiry(
 ) -> ExpiryScanResult:
     """Remind owners before expiry and suspend channels on the expiry day.
 
-    Idempotent: reminders are unique per (channel, kind, due_date) and the
-    suspension only fires while the channel is still active.
+    Reminders are unique per (channel, kind, due_date); the suspension is a
+    conditional UPDATE guarded by status='active', so a second worker racing
+    on the same row gets rowcount 0 and records a skip instead of auditing a
+    duplicate transition.
     """
     today = today or date.today()
     window = get_settings().reminder_window_days if window_days is None else window_days
@@ -75,20 +108,13 @@ def scan_agreement_expiry(
                     site_id=channel.site_id,
                 )
                 result.reminders_created += 1
-        if days_left <= 0 and channel.status == "active":
-            channel.status = "suspended"
-            audit.record(
-                session,
-                channel_id=channel.id,
-                action="agreement_expired_suspend",
-                from_status="active",
-                to_status="suspended",
-                reason=f"agreement expired on {agreement.valid_to}",
-                actor_id="system:expiry-scan",
-                actor_role="system",
-                org_id=channel.org_id,
-                site_id=channel.site_id,
-            )
-            result.suspended += 1
+        if days_left <= 0:
+            if channel.status != "active":
+                result.skipped += 1
+                continue
+            if _expire_channel(session, channel, agreement, today):
+                result.suspended += 1
+            else:
+                result.skipped += 1
     session.commit()
     return result

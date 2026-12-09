@@ -1,9 +1,13 @@
-seed=20261209
-kind      uscc                 expected outcome
-positive  9QQNBDXHP8LLKQAMRU   U        ACCEPTED
-positive  0Q7UP6P67W758W5PT9   9        ACCEPTED
-positive  DNL18MJCDT8D8X7DRT   T        ACCEPTED
-negative  L4EQYJJJ3W3W6C911F   E        REJECTED (USCC check digit mismatch: expected E)
-negative  J5R0G3JN6HAG6BJY2Q   P        REJECTED (USCC check digit mismatch: expected P)
-negative  9QHCNXUXW4WN5XJF8F   E        REJECTED (USCC check digit mismatch: expected E)
+seed=20260909
+generated_total=81
+accepted_positive=3
+rejected_negative=3
+kind      uscc                 expected provided outcome
+positive  9N251CPL40HN0MRJUF   F        F        ACCEPTED
+positive  A9EHH71AQ1AJM4FLXN   N        N        ACCEPTED
+positive  GBL4W1PJ85UQ3X00NK   K        K        ACCEPTED
+negative  225QH3F09MN07MUPJF   7        F        REJECTED (USCC check digit mismatch: expected 7)
+negative  QCEW659BPQD60FWTEJ   A        J        REJECTED (USCC check digit mismatch: expected A)
+negative  7BG7FWWUHF6PL715X1   K        1        REJECTED (USCC check digit mismatch: expected K)
+distribution=count:200 valid:5 invalid:195 seed:20260910
 CHECK=OK

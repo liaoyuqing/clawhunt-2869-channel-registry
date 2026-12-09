@@ -1,21 +1,13 @@
-============================= test session starts =============================
-platform win32 -- Python 3.11.9, pytest-8.4.2, pluggy-1.7.0 -- <venv>
-hypothesis profile 'default'
-metadata: {'Python': '3.11.9', 'Platform': 'Windows-10-10.0.26300-SP0', 'Packages': {'pytest': '8.4.2', 'pluggy': '1.7.0'}, 'Plugins': {'hypothesis': '6.170.27', 'asyncio': '1.5.0', 'cov': '6.0.0', 'html': '4.2.0', 'metadata': '3.1.1', 'playwright': '0.10.0', 'timeout': '2.3.1', 'xdist': '3.6.1', 'schemathesis': '4.35.0', 'Faker': '40.69.0', 'anyio': '4.15.1', 'hydra-core': '1.3.2', 'typeguard': '4.5.2'}, 'JAVA_HOME': '<local-path>'}
-rootdir: <workspace>
-configfile: pytest.ini
-plugins: hypothesis-6.170.27, asyncio-1.5.0, cov-6.0.0, html-4.2.0, metadata-3.1.1, playwright-0.10.0, timeout-2.3.1, xdist-3.6.1, schemathesis-4.35.0, Faker-40.69.0, anyio-4.15.1, hydra-core-1.3.2, typeguard-4.5.2
-asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collecting ... collected 9 items
+seed=20260909
+generated_total=81
+accepted_positive=3
+rejected_negative=3
+kind=positive uscc=9N251CPL40HN0MRJUF expected_check=F provided=F position=18 status=201 expected_status=201 body={"id":"b77a6112-b7b6-4575-9c78-d0f8bf395671","channel_no":"CH-20261209-78C7F0","name":"虚构渠道服务社1","partner_type":"agency","uscc":"9N251CPL40HN0MRJUF","contact_name":"联系人甲","contact_
+kind=positive uscc=A9EHH71AQ1AJM4FLXN expected_check=N provided=N position=18 status=201 expected_status=201 body={"id":"140013ab-ca9c-48f3-affc-225d3577fc64","channel_no":"CH-20261209-313D97","name":"虚构渠道服务社2","partner_type":"agency","uscc":"A9EHH71AQ1AJM4FLXN","contact_name":"联系人甲","contact_
+kind=positive uscc=GBL4W1PJ85UQ3X00NK expected_check=K provided=K position=18 status=201 expected_status=201 body={"id":"12d7ae36-4063-43d7-9bb9-afa1490af08f","channel_no":"CH-20261209-B589BC","name":"虚构渠道服务社3","partner_type":"agency","uscc":"GBL4W1PJ85UQ3X00NK","contact_name":"联系人甲","contact_
+kind=negative uscc=225QH3F09MN07MUPJF expected_check=7 provided=F position=18 status=422 expected_status=422 body={"detail":[{"type":"value_error","loc":["body","uscc"],"msg":"Value error, USCC check digit mismatch: expected 7","input":"225QH3F09MN07MUPJF","ctx":{"error":{}}}]}
+kind=negative uscc=QCEW659BPQD60FWTEJ expected_check=A provided=J position=18 status=422 expected_status=422 body={"detail":[{"type":"value_error","loc":["body","uscc"],"msg":"Value error, USCC check digit mismatch: expected A","input":"QCEW659BPQD60FWTEJ","ctx":{"error":{}}}]}
+kind=negative uscc=7BG7FWWUHF6PL715X1 expected_check=K provided=1 position=18 status=422 expected_status=422 body={"detail":[{"type":"value_error","loc":["body","uscc"],"msg":"Value error, USCC check digit mismatch: expected K","input":"7BG7FWWUHF6PL715X1","ctx":{"error":{}}}]}
+CHECK=PASS
 
-tests/test_apply.py::test_apply_accepts_valid_uscc[9QQNBDXHP8LLKQAMRU] PASSED [ 11%]
-tests/test_apply.py::test_apply_accepts_valid_uscc[0Q7UP6P67W758W5PT9] PASSED [ 22%]
-tests/test_apply.py::test_apply_accepts_valid_uscc[DNL18MJCDT8D8X7DRT] PASSED [ 33%]
-tests/test_apply.py::test_apply_rejects_bad_check_digit_with_422[L4EQYJJJ3W3W6C911F] PASSED [ 44%]
-tests/test_apply.py::test_apply_rejects_bad_check_digit_with_422[J5R0G3JN6HAG6BJY2Q] PASSED [ 55%]
-tests/test_apply.py::test_apply_rejects_bad_check_digit_with_422[9QHCNXUXW4WN5XJF8F] PASSED [ 66%]
-tests/test_apply.py::test_apply_rejects_short_and_bad_charset PASSED     [ 77%]
-tests/test_apply.py::test_duplicate_uscc_conflicts PASSED                [ 88%]
-tests/test_apply.py::test_apply_requires_actor PASSED                    [100%]
-
-============================== 9 passed in 0.23s ==============================
+wrote=ac1-apply.log
