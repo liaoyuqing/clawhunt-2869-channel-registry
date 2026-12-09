@@ -1,9 +1,9 @@
-# anonymous access check: curl.exe with no auth header, no cookies
-# checked at 2026-12-09T15:36:50+08:00
+# anonymous access check: curl.exe, no auth header, no cookies
+# run at 2026-12-09T15:42+08:00, main branch
 200 https://github.com/liaoyuqing/clawhunt-2869-channel-registry
 200 https://github.com/liaoyuqing/clawhunt-2869-channel-registry/blob/main/README.md
 200 https://raw.githubusercontent.com/liaoyuqing/clawhunt-2869-channel-registry/main/README.md
 200 https://raw.githubusercontent.com/liaoyuqing/clawhunt-2869-channel-registry/main/app/uscc.py
 200 https://raw.githubusercontent.com/liaoyuqing/clawhunt-2869-channel-registry/main/app/services/expiry.py
+200 https://raw.githubusercontent.com/liaoyuqing/clawhunt-2869-channel-registry/main/evidence/pg16-tables.log
 200 https://raw.githubusercontent.com/liaoyuqing/clawhunt-2869-channel-registry/main/evidence/pytest-sqlite.log
-commit bf7fa8628722b7acf33ea7c5f1606c0915e72f35
