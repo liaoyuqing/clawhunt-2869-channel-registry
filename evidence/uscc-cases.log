@@ -1,0 +1,9 @@
+seed=20261209
+kind      uscc                 expected outcome
+positive  9QQNBDXHP8LLKQAMRU   U        ACCEPTED
+positive  0Q7UP6P67W758W5PT9   9        ACCEPTED
+positive  DNL18MJCDT8D8X7DRT   T        ACCEPTED
+negative  L4EQYJJJ3W3W6C911F   E        REJECTED (USCC check digit mismatch: expected E)
+negative  J5R0G3JN6HAG6BJY2Q   P        REJECTED (USCC check digit mismatch: expected P)
+negative  9QHCNXUXW4WN5XJF8F   E        REJECTED (USCC check digit mismatch: expected E)
+CHECK=OK

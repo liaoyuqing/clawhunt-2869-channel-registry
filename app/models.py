@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from .db import Base
+
+CHANNEL_STATUSES = ("pending_review", "active", "suspended", "rejected", "terminated")
+PARTNER_TYPES = ("agency", "referrer", "platform", "media")
+
+
+class TimestampMixin:
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    org_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    site_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Channel(TimestampMixin, Base):
+    __tablename__ = "ref_channel"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending_review','active','suspended','rejected','terminated')",
+            name="ck_ref_channel_status",
+        ),
+        CheckConstraint(
+            "partner_type IN ('agency','referrer','platform','media')",
+            name="ck_ref_channel_partner_type",
+        ),
+        Index("ix_ref_channel_status", "status"),
+        Index("ix_ref_channel_owner", "owner_staff_id"),
+    )
+
+    channel_no: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    partner_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    uscc: Mapped[str] = mapped_column(String(18), nullable=False, unique=True)
+    contact_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    contact_phone: Mapped[str] = mapped_column(String(32), nullable=False)
+    intent_note: Mapped[str] = mapped_column(Text, nullable=False)
+    license_file_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending_review")
+    owner_staff_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    settle_after_termination: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    terminated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ChannelAgreement(TimestampMixin, Base):
+    __tablename__ = "ref_channel_agreement"
+    __table_args__ = (
+        CheckConstraint("valid_to >= valid_from", name="ck_ref_agreement_range"),
+        UniqueConstraint("channel_id", name="uq_ref_agreement_channel"),
+    )
+
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("ref_channel.id"), nullable=False
+    )
+    file_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    valid_from: Mapped[date] = mapped_column(Date, nullable=False)
+    valid_to: Mapped[date] = mapped_column(Date, nullable=False)
+    signed_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class ChannelQualificationReview(TimestampMixin, Base):
+    __tablename__ = "ref_channel_qualification_review"
+    __table_args__ = (Index("ix_ref_qual_channel", "channel_id"),)
+
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("ref_channel.id"), nullable=False
+    )
+    review_round: Mapped[int] = mapped_column(nullable=False, default=1)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    reviewer_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    license_file_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    reviewed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ChannelAuditLog(TimestampMixin, Base):
+    __tablename__ = "ref_channel_audit_log"
+    __table_args__ = (Index("ix_ref_audit_channel", "channel_id", "occurred_at"),)
+
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("ref_channel.id"), nullable=False
+    )
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ChannelReminder(TimestampMixin, Base):
+    __tablename__ = "ref_channel_reminder"
+    __table_args__ = (
+        UniqueConstraint("channel_id", "kind", "due_date", name="uq_ref_reminder_daily"),
+    )
+
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("ref_channel.id"), nullable=False
+    )
+    staff_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    due_date: Mapped[date] = mapped_column(Date, nullable=False)
+    sent_on: Mapped[date] = mapped_column(Date, nullable=False)
