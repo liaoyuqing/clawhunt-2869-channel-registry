@@ -7,5 +7,5 @@ AC4	can_submit_report 对 suspended 与 terminated 返回 False	全部通过	5 p
 范围	状态机与审计日志	全部通过	7 passed in 0.57s, EXIT=0	evidence/scope-state-machine.log
 范围	合作协议有效期与单条 upsert	全部通过	4 passed in 0.82s, EXIT=0	evidence/scope-agreement.log
 范围	签名头与服务端角色查表（401/403）	全部通过	8 passed in 0.51s, EXIT=0	evidence/scope-signature.log
-整体	SQLite 全量用例	全部通过	61 passed in 4.42s, EXIT=0	evidence/pytest-sqlite.log
-整体	PostgreSQL 16.16 全量用例	全部通过	61 passed in 68.73s	evidence/pytest-pg16.log
+整体	SQLite 全量用例	全部通过	61 passed in 5.49s, EXIT=0	evidence/pytest-sqlite.log
+整体	PostgreSQL 16.16 全量用例	全部通过	61 passed in 68.83s	evidence/pytest-pg16.log
